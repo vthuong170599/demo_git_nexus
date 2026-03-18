@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitNexus Demo – E-Commerce Node.js</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --surface2: #21262d;
+    --border: #30363d; --text: #e6edf3; --muted: #8b949e;
+    --blue: #58a6ff; --green: #3fb950; --orange: #f0883e;
+    --red: #f85149; --purple: #bc8cff; --yellow: #d29922;
+    --teal: #39d353;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; gap: 1rem; }
+  header .logo { font-size: 1.5rem; font-weight: 700; color: var(--blue); }
+  header .sub { color: var(--muted); font-size: 0.85rem; }
+  .badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; font-size: 0.75rem; color: var(--muted); margin-left: auto; display: flex; gap: 1rem; }
+  .badge span { color: var(--text); }
+
+  /* TABS */
+  nav { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: 0; padding: 0 2rem; }
+  nav button { background: none; border: none; color: var(--muted); padding: 0.75rem 1.25rem; cursor: pointer; font-size: 0.9rem; border-bottom: 2px solid transparent; transition: all 0.2s; }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+  /* MAIN */
+  main { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* CARDS */
+  .grid { display: grid; gap: 1.5rem; }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; }
+  .card h3 { color: var(--blue); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; }
+
+  /* STATS BAR */
+  .stats-bar { display: flex; gap: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.5rem; margin-bottom: 1.5rem; }
+  .stat { text-align: center; }
+  .stat .val { font-size: 2rem; font-weight: 700; color: var(--blue); }
+  .stat .lbl { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+  /* PIPELINE */
+  .pipeline { display: flex; gap: 0; margin-bottom: 1.5rem; }
+  .phase { flex: 1; background: var(--surface2); border: 1px solid var(--border); padding: 1rem; text-align: center; position: relative; }
+  .phase:not(:last-child)::after { content: '›'; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.5rem; z-index: 1; }
+  .phase .num { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #000; font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 0.5rem; }
+  .phase .name { font-size: 0.8rem; font-weight: 600; color: var(--text); }
+  .phase .desc { font-size: 0.7rem; color: var(--muted); margin-top: 0.3rem; }
+  .phase.done .num { background: var(--green); }
+
+  /* GRAPH SVG */
+  .graph-container { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace; }
+
+  /* FILE TREE */
+  .tree { font-size: 0.85rem; line-height: 1.8; }
+  .tree-item { display: flex; align-items: center; gap: 0.4rem; padding: 2px 0; }
+  .tree-item.dir { color: var(--blue); font-weight: 600; }
+  .tree-item.file { color: var(--text); }
+  .tree-item .icon { font-size: 0.75rem; }
+  .indent-1 { padding-left: 1.2rem; }
+  .indent-2 { padding-left: 2.4rem; }
+  .indent-3 { padding-left: 3.6rem; }
+
+  /* IMPACT */
+  .impact-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+  .impact-row:last-child { border-bottom: none; }
+  .risk-badge { border-radius: 4px; padding: 2px 8px; font-size: 0.7rem; font-weight: 700; }
+  .risk-CRITICAL { background: rgba(248,81,73,0.2); color: var(--red); }
+  .risk-HIGH { background: rgba(240,136,62,0.2); color: var(--orange); }
+  .risk-MEDIUM { background: rgba(210,153,34,0.2); color: var(--yellow); }
+  .risk-LOW { background: rgba(63,185,80,0.2); color: var(--green); }
+  .depth-badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-size: 0.7rem; color: var(--muted); }
+
+  /* CALL CHAIN */
+  .chain { display: flex; flex-direction: column; gap: 0; }
+  .chain-step { display: flex; align-items: stretch; gap: 0.75rem; }
+  .chain-left { display: flex; flex-direction: column; align-items: center; }
+  .chain-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--blue); flex-shrink: 0; margin-top: 4px; }
+  .chain-dot.entry { background: var(--green); }
+  .chain-dot.util { background: var(--purple); }
+  .chain-line { width: 2px; background: var(--border); flex: 1; margin: 2px 0; }
+  .chain-content { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.8rem; margin-bottom: 8px; flex: 1; }
+  .chain-content .fn { font-size: 0.85rem; color: var(--text); font-weight: 600; }
+  .chain-content .file { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .chain-content .rel { font-size: 0.7rem; color: var(--blue); background: rgba(88,166,255,0.1); border-radius: 3px; padding: 1px 5px; display: inline-block; margin-top: 3px; }
+
+  /* CLUSTERS */
+  .cluster-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 0.8rem; margin-bottom: 0.6rem; }
+  .cluster-name { font-size: 0.85rem; font-weight: 600; color: var(--purple); }
+  .cluster-members { font-size: 0.75rem; color: var(--muted); margin-top: 0.3rem; }
+
+  /* MCP TOOLS */
+  .tool-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 0.9rem; margin-bottom: 0.6rem; }
+  .tool-name { font-size: 0.85rem; font-weight: 700; color: var(--teal); font-family: monospace; }
+  .tool-desc { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
+  .tool-example { margin-top: 0.5rem; font-size: 0.75rem; color: var(--blue); font-family: monospace; background: rgba(88,166,255,0.08); padding: 4px 8px; border-radius: 4px; }
+
+  /* CODE BLOCK */
+  pre { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; font-size: 0.8rem; overflow-x: auto; color: var(--text); line-height: 1.6; }
+  .kw { color: #ff7b72; } .fn { color: #d2a8ff; } .str { color: #a5d6ff; }
+  .comment { color: #8b949e; font-style: italic; } .num-lit { color: #f0883e; }
+
+  .section-title { font-size: 1.1rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+  .tag { font-size: 0.7rem; background: rgba(88,166,255,0.15); color: var(--blue); border-radius: 4px; padding: 2px 6px; }
+
+  @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .pipeline { flex-direction: column; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">◆ GitNexus</div>
+  <div class="sub">Knowledge Graph Demo · E-Commerce Node.js API</div>
+  <div class="badge">
+    <span>145 nodes</span>
+    <span>352 edges</span>
+    <span>22 clusters</span>
+    <span>17 flows</span>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="show('overview')">Tổng quan</button>
+  <button onclick="show('pipeline')">Pipeline 6 pha</button>
+  <button onclick="show('graph')">Knowledge Graph</button>
+  <button onclick="show('impact')">Impact Analysis</button>
+  <button onclick="show('callchain')">Call Chain</button>
+  <button onclick="show('mcp')">MCP Tools</button>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════ OVERVIEW ═══════════════════════════════ -->
+<div id="panel-overview" class="panel active">
+  <div class="stats-bar">
+    <div class="stat"><div class="val">145</div><div class="lbl">Nodes (symbols)</div></div>
+    <div class="stat"><div class="val">352</div><div class="lbl">Edges (quan hệ)</div></div>
+    <div class="stat"><div class="val">22</div><div class="lbl">Clusters</div></div>
+    <div class="stat"><div class="val">17</div><div class="lbl">Execution Flows</div></div>
+    <div class="stat"><div class="val">11s</div><div class="lbl">Index time</div></div>
+    <div class="stat"><div class="val">13</div><div class="lbl">Files analyzed</div></div>
+  </div>
+
+  <div class="grid grid-2" style="gap:1.5rem">
+    <div class="card">
+      <h3>Cấu trúc dự án</h3>
+      <div class="tree">
+        <div class="tree-item dir"><span class="icon">📁</span> gitnexus-demo/</div>
+        <div class="tree-item file indent-1"><span class="icon">📄</span> index.js <span style="color:var(--muted);font-size:0.7rem">· entry point</span></div>
+        <div class="tree-item dir indent-1"><span class="icon">📁</span> src/</div>
+        <div class="tree-item dir indent-2"><span class="icon">📁</span> models/ <span style="color:var(--muted);font-size:0.7rem">· domain entities</span></div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> User.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> Product.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> Order.js</div>
+        <div class="tree-item dir indent-2"><span class="icon">📁</span> repositories/ <span style="color:var(--muted);font-size:0.7rem">· data access</span></div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> UserRepository.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> ProductRepository.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> OrderRepository.js</div>
+        <div class="tree-item dir indent-2"><span class="icon">📁</span> services/ <span style="color:var(--muted);font-size:0.7rem">· business logic</span></div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> UserService.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> ProductService.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> OrderService.js</div>
+        <div class="tree-item dir indent-2"><span class="icon">📁</span> controllers/ <span style="color:var(--muted);font-size:0.7rem">· HTTP handlers</span></div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> UserController.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> ProductController.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> OrderController.js</div>
+        <div class="tree-item dir indent-2"><span class="icon">📁</span> middleware/</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> auth.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> errorHandler.js</div>
+        <div class="tree-item dir indent-2"><span class="icon">📁</span> utils/</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> validator.js</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> logger.js</div>
+        <div class="tree-item dir indent-2"><span class="icon">📁</span> routes/</div>
+        <div class="tree-item file indent-3"><span class="icon">📄</span> users.js · products.js · orders.js</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>GitNexus là gì?</h3>
+      <p style="font-size:0.88rem;color:var(--muted);line-height:1.7;margin-bottom:1rem">
+        GitNexus chuyển đổi source code thành <strong style="color:var(--text)">knowledge graph</strong> — một đồ thị mô tả <em>mọi</em> quan hệ giữa các hàm, class, module. AI agent dùng graph này thay vì đọc code thô.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:0.6rem">
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:0.7rem;font-size:0.8rem">
+          <span style="color:var(--green)">●</span> <strong>Tree-sitter</strong> — parse AST cho 13 ngôn ngữ
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:0.7rem;font-size:0.8rem">
+          <span style="color:var(--blue)">●</span> <strong>LadybugDB</strong> — graph database lưu nodes/edges
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:0.7rem;font-size:0.8rem">
+          <span style="color:var(--purple)">●</span> <strong>Leiden Algorithm</strong> — phát hiện clusters (cộng đồng)
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:0.7rem;font-size:0.8rem">
+          <span style="color:var(--orange)">●</span> <strong>BM25 + Semantic</strong> — hybrid search
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:0.7rem;font-size:0.8rem">
+          <span style="color:var(--teal)">●</span> <strong>MCP Server</strong> — tích hợp Claude Code, Cursor, Windsurf
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1.5rem">
+    <h3>Output thực tế từ <code style="color:var(--text)">npx gitnexus analyze</code></h3>
+    <pre>  GitNexus Analyzer
+
+  Repository indexed successfully (11.0s)
+
+  145 nodes | 352 edges | 22 clusters | 17 flows
+  LadybugDB 3.1s | FTS 7.1s | Embeddings off (use --embeddings to enable)
+  F:\code\test\gitnexus-demo
+  Context: AGENTS.md (created), CLAUDE.md (created), .claude/skills/gitnexus/ (6 skills)</pre>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ PIPELINE ═══════════════════════════════ -->
+<div id="panel-pipeline" class="panel">
+  <div class="section-title">Pipeline 6 pha <span class="tag">Precomputed Relational Intelligence</span></div>
+
+  <div class="pipeline">
+    <div class="phase done"><div class="num">1</div><div class="name">Structure</div><div class="desc">Map file/folder</div></div>
+    <div class="phase done"><div class="num">2</div><div class="name">Parsing</div><div class="desc">AST → symbols</div></div>
+    <div class="phase done"><div class="num">3</div><div class="name">Resolution</div><div class="desc">Import/call mapping</div></div>
+    <div class="phase done"><div class="num">4</div><div class="name">Clustering</div><div class="desc">Leiden communities</div></div>
+    <div class="phase done"><div class="num">5</div><div class="name">Processes</div><div class="desc">Execution flows</div></div>
+    <div class="phase done"><div class="num">6</div><div class="name">Search</div><div class="desc">BM25 + semantic</div></div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>Pha 1–2: Structure & Parsing</h3>
+      <p style="font-size:0.82rem;color:var(--muted);line-height:1.7;margin-bottom:0.8rem">Tree-sitter phân tích cú pháp từng file, tạo AST rồi trích xuất tất cả symbols:</p>
+      <pre><span class="comment">// Symbols được trích xuất từ OrderService.js:</span>
+{
+  <span class="str">"file"</span>: <span class="str">"src/services/OrderService.js"</span>,
+  <span class="str">"symbols"</span>: [
+    { <span class="str">"type"</span>: <span class="str">"Class"</span>,  <span class="str">"name"</span>: <span class="str">"OrderService"</span>, <span class="str">"line"</span>: <span class="num-lit">6</span>  },
+    { <span class="str">"type"</span>: <span class="str">"Method"</span>, <span class="str">"name"</span>: <span class="str">"createOrder"</span>, <span class="str">"line"</span>: <span class="num-lit">7</span>  },
+    { <span class="str">"type"</span>: <span class="str">"Method"</span>, <span class="str">"name"</span>: <span class="str">"getOrderById"</span>,<span class="str">"line"</span>: <span class="num-lit">37</span> },
+    { <span class="str">"type"</span>: <span class="str">"Method"</span>, <span class="str">"name"</span>: <span class="str">"updateStatus"</span>, <span class="str">"line"</span>: <span class="num-lit">43</span> },
+    { <span class="str">"type"</span>: <span class="str">"Method"</span>, <span class="str">"name"</span>: <span class="str">"getUserOrders"</span>,<span class="str">"line"</span>: <span class="num-lit">58</span> },
+    { <span class="str">"type"</span>: <span class="str">"Method"</span>, <span class="str">"name"</span>: <span class="str">"listOrders"</span>,   <span class="str">"line"</span>: <span class="num-lit">63</span> }
+  ]
+}</pre>
+    </div>
+
+    <div class="card">
+      <h3>Pha 3: Resolution – Graph Edges</h3>
+      <p style="font-size:0.82rem;color:var(--muted);line-height:1.7;margin-bottom:0.8rem">Phân tích import và call-site để tạo edges trong graph:</p>
+      <pre><span class="comment">// Edges được tạo cho createOrder:</span>
+[
+  { <span class="str">"from"</span>: <span class="str">"OrderController.create"</span>,
+    <span class="str">"to"</span>:   <span class="str">"OrderService.createOrder"</span>,
+    <span class="str">"type"</span>: <span class="str">"CALLS"</span> },
+
+  { <span class="str">"from"</span>: <span class="str">"OrderService.createOrder"</span>,
+    <span class="str">"to"</span>:   <span class="str">"validator.validateOrderItems"</span>,
+    <span class="str">"type"</span>: <span class="str">"CALLS"</span> },
+
+  { <span class="str">"from"</span>: <span class="str">"OrderService.createOrder"</span>,
+    <span class="str">"to"</span>:   <span class="str">"UserService.getUserById"</span>,
+    <span class="str">"type"</span>: <span class="str">"CALLS"</span> },
+
+  { <span class="str">"from"</span>: <span class="str">"OrderService.createOrder"</span>,
+    <span class="str">"to"</span>:   <span class="str">"ProductService.reserveStock"</span>,
+    <span class="str">"type"</span>: <span class="str">"CALLS"</span> }
+]</pre>
+    </div>
+
+    <div class="card">
+      <h3>Pha 4: Clustering (Leiden)</h3>
+      <p style="font-size:0.82rem;color:var(--muted);line-height:1.7;margin-bottom:0.8rem">Thuật toán Leiden nhóm các symbols liên quan thành 22 clusters chức năng:</p>
+      <div class="cluster-card">
+        <div class="cluster-name">Cluster "Services" (module chính)</div>
+        <div class="cluster-members">OrderService · OrderController · OrderRepository</div>
+      </div>
+      <div class="cluster-card">
+        <div class="cluster-name">Cluster "User Management"</div>
+        <div class="cluster-members">UserService · UserController · UserRepository · User (model)</div>
+      </div>
+      <div class="cluster-card">
+        <div class="cluster-name">Cluster "Product Inventory"</div>
+        <div class="cluster-members">ProductService · ProductController · ProductRepository · Product (model)</div>
+      </div>
+      <div class="cluster-card">
+        <div class="cluster-name">Cluster "Validation & Utils"</div>
+        <div class="cluster-members">validator.js · ValidationError · logger.js</div>
+      </div>
+      <div class="cluster-card">
+        <div class="cluster-name">Cluster "Auth Middleware"</div>
+        <div class="cluster-members">authenticate · requireAdmin · errorHandler</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Pha 5–6: Processes & Search Index</h3>
+      <p style="font-size:0.82rem;color:var(--muted);line-height:1.7;margin-bottom:0.8rem">17 execution flows được trace từ entry points. Ví dụ flow "createOrder":</p>
+      <pre><span class="comment">// proc_5_create: Create → GetProductById</span>
+Step 1: <span class="fn">POST /api/orders</span>
+Step 2: <span class="fn">authenticate</span>          (middleware)
+Step 3: <span class="fn">OrderController.create</span>
+Step 4: <span class="fn">OrderService.createOrder</span>
+  ├── <span class="fn">validateOrderItems</span>
+  ├── <span class="fn">UserService.getUserById</span>
+  ├── <span class="fn">ProductService.getProductById</span>
+  ├── <span class="fn">ProductService.reserveStock</span>
+  │     └── <span class="fn">Product.isInStock</span>
+  └── <span class="fn">OrderRepository.create</span>
+
+<span class="comment">// Search index: BM25 (11.0s) + Embeddings (off)</span></pre>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ GRAPH ═══════════════════════════════ -->
+<div id="panel-graph" class="panel">
+  <div class="section-title">Knowledge Graph <span class="tag">Interactive</span></div>
+
+  <div class="graph-container" style="height:520px;position:relative">
+    <svg id="kgraph" width="100%" height="100%" style="position:absolute;inset:0"></svg>
+    <div id="tooltip" style="position:absolute;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:0.78rem;pointer-events:none;display:none;max-width:220px;line-height:1.6;z-index:10"></div>
+  </div>
+
+  <div class="grid grid-3" style="margin-top:1.5rem">
+    <div class="card">
+      <h3>Node Types</h3>
+      <div style="display:flex;flex-direction:column;gap:0.5rem;font-size:0.82rem">
+        <div><span style="color:#58a6ff">●</span> Controller (HTTP entry)</div>
+        <div><span style="color:#3fb950">●</span> Service (business logic)</div>
+        <div><span style="color:#bc8cff">●</span> Repository (data access)</div>
+        <div><span style="color:#f0883e">●</span> Model (domain entity)</div>
+        <div><span style="color:#d29922">●</span> Middleware (cross-cutting)</div>
+        <div><span style="color:#39d353">●</span> Util (shared helpers)</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Edge Types</h3>
+      <div style="display:flex;flex-direction:column;gap:0.5rem;font-size:0.82rem">
+        <div><span style="color:var(--blue)">→</span> CALLS (function call)</div>
+        <div><span style="color:var(--green)">→</span> IMPORTS (module import)</div>
+        <div><span style="color:var(--orange)">→</span> INHERITS (class inheritance)</div>
+        <div><span style="color:var(--purple)">→</span> INSTANTIATES (new Class)</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Graph Stats</h3>
+      <div style="display:flex;flex-direction:column;gap:0.5rem;font-size:0.82rem">
+        <div>Avg degree: <strong style="color:var(--text)">4.86 edges/node</strong></div>
+        <div>Max degree: <strong style="color:var(--red)">OrderService (12)</strong></div>
+        <div>Cross-cluster: <strong style="color:var(--orange)">47 edges</strong></div>
+        <div>Intra-cluster: <strong style="color:var(--green)">305 edges</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ IMPACT ═══════════════════════════════ -->
+<div id="panel-impact" class="panel">
+  <div class="section-title">Impact Analysis <span class="tag">npx gitnexus impact</span></div>
+  <p style="font-size:0.85rem;color:var(--muted);margin-bottom:1.5rem">GitNexus phân tích upstream: "Nếu tôi thay đổi function X, những gì sẽ bị ảnh hưởng?"</p>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>reserveStock — CRITICAL</h3>
+      <div class="impact-row">
+        <span class="risk-badge risk-CRITICAL">CRITICAL</span>
+        <span style="font-size:0.82rem">5 flows bị ảnh hưởng</span>
+      </div>
+      <div class="impact-row">
+        <span class="depth-badge">depth 1</span>
+        <span style="font-size:0.82rem;color:var(--green)">OrderService</span>
+        <span style="font-size:0.75rem;color:var(--muted)">.createOrder</span>
+        <span style="font-size:0.7rem;color:var(--blue);margin-left:auto">CALLS</span>
+      </div>
+      <div class="impact-row">
+        <span class="depth-badge">depth 2</span>
+        <span style="font-size:0.82rem;color:var(--blue)">OrderController</span>
+        <span style="font-size:0.75rem;color:var(--muted)">.create</span>
+        <span style="font-size:0.7rem;color:var(--blue);margin-left:auto">CALLS</span>
+      </div>
+      <div style="margin-top:0.8rem;font-size:0.78rem;color:var(--muted)">
+        Flows bị ảnh hưởng:
+        <ul style="margin-top:0.3rem;padding-left:1.2rem;line-height:1.8">
+          <li>Create → GetProductById</li>
+          <li>Create → ValidationError</li>
+          <li>Create → IsInStock</li>
+          <li>Create → AdjustStock</li>
+          <li>Create → GetUserById</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>validateEmail — HIGH</h3>
+      <div class="impact-row">
+        <span class="risk-badge risk-HIGH">HIGH</span>
+        <span style="font-size:0.82rem">4 flows, 4 symbols</span>
+      </div>
+      <div class="impact-row">
+        <span class="depth-badge">depth 1</span>
+        <span style="font-size:0.82rem;color:var(--green)">UserService</span>
+        <span style="font-size:0.75rem;color:var(--muted)">.createUser</span>
+        <span style="font-size:0.7rem;color:var(--blue);margin-left:auto">CALLS</span>
+      </div>
+      <div class="impact-row">
+        <span class="depth-badge">depth 1</span>
+        <span style="font-size:0.82rem;color:var(--green)">UserService</span>
+        <span style="font-size:0.75rem;color:var(--muted)">.updateUser</span>
+        <span style="font-size:0.7rem;color:var(--blue);margin-left:auto">CALLS</span>
+      </div>
+      <div class="impact-row">
+        <span class="depth-badge">depth 2</span>
+        <span style="font-size:0.82rem;color:var(--blue)">UserController</span>
+        <span style="font-size:0.75rem;color:var(--muted)">.create</span>
+        <span style="font-size:0.7rem;color:var(--blue);margin-left:auto">CALLS</span>
+      </div>
+      <div class="impact-row">
+        <span class="depth-badge">depth 2</span>
+        <span style="font-size:0.82rem;color:var(--blue)">UserController</span>
+        <span style="font-size:0.75rem;color:var(--muted)">.update</span>
+        <span style="font-size:0.7rem;color:var(--blue);margin-left:auto">CALLS</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Tại sao Impact Analysis quan trọng?</h3>
+      <p style="font-size:0.82rem;color:var(--muted);line-height:1.7">
+        Trước GitNexus: AI agent sửa <code>reserveStock</code> mà không biết nó được gọi từ <code>createOrder</code> → <code>OrderController</code> → 5 execution flows.
+      </p>
+      <p style="font-size:0.82rem;color:var(--muted);line-height:1.7;margin-top:0.8rem">
+        Với GitNexus: Agent biết trước <span style="color:var(--red)">rủi ro CRITICAL</span>, cẩn thận hơn khi refactor và có thể chạy đúng test cases.
+      </p>
+      <div style="margin-top:1rem;background:rgba(248,81,73,0.08);border:1px solid rgba(248,81,73,0.3);border-radius:6px;padding:0.75rem;font-size:0.8rem;color:var(--red)">
+        ⚠ Thay đổi <code>reserveStock</code> → phải test: POST /api/orders, stock rollback khi lỗi, cancel order flow
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Risk Levels</h3>
+      <div style="display:flex;flex-direction:column;gap:0.75rem;font-size:0.82rem">
+        <div style="display:flex;align-items:center;gap:0.75rem">
+          <span class="risk-badge risk-CRITICAL">CRITICAL</span>
+          <span style="color:var(--muted)">Ảnh hưởng &gt;3 flows hoặc cross-module</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.75rem">
+          <span class="risk-badge risk-HIGH">HIGH</span>
+          <span style="color:var(--muted)">2–3 flows, nhiều callers</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.75rem">
+          <span class="risk-badge risk-MEDIUM">MEDIUM</span>
+          <span style="color:var(--muted)">1 flow, intra-module</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.75rem">
+          <span class="risk-badge risk-LOW">LOW</span>
+          <span style="color:var(--muted)">Leaf function, không có caller</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ CALL CHAIN ═══════════════════════════════ -->
+<div id="panel-callchain" class="panel">
+  <div class="section-title">Call Chain – createOrder <span class="tag">npx gitnexus context createOrder</span></div>
+
+  <div class="grid grid-2">
+    <div>
+      <div class="card" style="margin-bottom:1.5rem">
+        <h3>Flow: POST /api/orders</h3>
+        <div class="chain">
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot entry"></div><div class="chain-line"></div></div>
+            <div class="chain-content">
+              <div class="fn">POST /api/orders</div>
+              <div class="file">src/routes/orders.js</div>
+              <span class="rel">HTTP Entry Point</span>
+            </div>
+          </div>
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot" style="background:var(--yellow)"></div><div class="chain-line"></div></div>
+            <div class="chain-content">
+              <div class="fn">authenticate(req, res, next)</div>
+              <div class="file">src/middleware/auth.js:5</div>
+              <span class="rel">MIDDLEWARE</span>
+            </div>
+          </div>
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot" style="background:var(--blue)"></div><div class="chain-line"></div></div>
+            <div class="chain-content">
+              <div class="fn">OrderController.create(req, res, next)</div>
+              <div class="file">src/controllers/OrderController.js:3</div>
+              <span class="rel">CALLS</span>
+            </div>
+          </div>
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot" style="background:var(--green)"></div><div class="chain-line"></div></div>
+            <div class="chain-content">
+              <div class="fn">OrderService.createOrder({ userId, items })</div>
+              <div class="file">src/services/OrderService.js:7</div>
+              <span class="rel">CALLS</span>
+            </div>
+          </div>
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot util"></div><div class="chain-line"></div></div>
+            <div class="chain-content">
+              <div class="fn">validateOrderItems(items)</div>
+              <div class="file">src/utils/validator.js:33</div>
+              <span class="rel">CALLS → throws ValidationError</span>
+            </div>
+          </div>
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot" style="background:var(--green)"></div><div class="chain-line"></div></div>
+            <div class="chain-content">
+              <div class="fn">UserService.getUserById(userId)</div>
+              <div class="file">src/services/UserService.js:16</div>
+              <span class="rel">CALLS → throws 404</span>
+            </div>
+          </div>
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot" style="background:var(--green)"></div><div class="chain-line"></div></div>
+            <div class="chain-content">
+              <div class="fn">ProductService.getProductById(id)</div>
+              <div class="file">src/services/ProductService.js:18</div>
+              <span class="rel">CALLS (loop)</span>
+            </div>
+          </div>
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot" style="background:var(--orange)"></div><div class="chain-line"></div></div>
+            <div class="chain-content">
+              <div class="fn">ProductService.reserveStock(id, qty)</div>
+              <div class="file">src/services/ProductService.js:24</div>
+              <span class="rel">CALLS → adjustStock(-qty)</span>
+            </div>
+          </div>
+          <div class="chain-step">
+            <div class="chain-left"><div class="chain-dot" style="background:var(--purple)"></div></div>
+            <div class="chain-content">
+              <div class="fn">OrderRepository.create({ user, items })</div>
+              <div class="file">src/repositories/OrderRepository.js:5</div>
+              <span class="rel">CALLS → returns Order</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:1rem">
+        <h3>Rollback Pattern (Stock)</h3>
+        <pre><span class="kw">try</span> {
+  <span class="kw">for</span> (<span class="kw">const</span> item <span class="kw">of</span> items) {
+    <span class="fn">productService</span>.reserveStock(id, qty);
+    reserved.push({ id, qty });
+  }
+} <span class="kw">catch</span> (err) {
+  <span class="comment">// Rollback: giải phóng stock đã reserve</span>
+  <span class="kw">for</span> (<span class="kw">const</span> r <span class="kw">of</span> reserved)
+    <span class="fn">productService</span>.releaseStock(r.id, r.qty);
+  <span class="kw">throw</span> err;
+}</pre>
+      </div>
+
+      <div class="card">
+        <h3>Context trả về bởi GitNexus</h3>
+        <pre>{
+  <span class="str">"symbol"</span>: <span class="str">"OrderService.createOrder"</span>,
+  <span class="str">"incoming"</span>: {
+    <span class="str">"calls"</span>: [<span class="str">"OrderController.create"</span>]
+  },
+  <span class="str">"outgoing"</span>: {
+    <span class="str">"calls"</span>: [
+      <span class="str">"validateOrderItems"</span>,
+      <span class="str">"UserService.getUserById"</span>,
+      <span class="str">"ProductService.getProductById"</span>,
+      <span class="str">"ProductService.reserveStock"</span>,
+      <span class="str">"ProductService.releaseStock"</span>
+    ]
+  },
+  <span class="str">"processes"</span>: [<span class="str">"proc_5"</span>,<span class="str">"proc_6"</span>,<span class="str">"proc_7"</span>,<span class="str">"proc_0"</span>,<span class="str">"proc_14"</span>]
+}</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ MCP TOOLS ═══════════════════════════════ -->
+<div id="panel-mcp" class="panel">
+  <div class="section-title">7 MCP Tools <span class="tag">tích hợp Claude Code / Cursor / Windsurf</span></div>
+  <p style="font-size:0.85rem;color:var(--muted);margin-bottom:1.5rem">Sau khi chạy <code>npx gitnexus setup</code>, Claude Code nhận được 7 tools này để hiểu codebase của bạn:</p>
+
+  <div class="grid grid-2">
+    <div>
+      <div class="tool-card">
+        <div class="tool-name">list_repos</div>
+        <div class="tool-desc">Liệt kê tất cả repos đã được index trong ~/.gitnexus/</div>
+        <div class="tool-example">→ ["gitnexus-demo", "my-api", "frontend-app"]</div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-name">query</div>
+        <div class="tool-desc">Tìm kiếm symbols bằng BM25 + semantic search, trả về processes và definitions liên quan</div>
+        <div class="tool-example">query("OrderService") → 5 processes, 4 definitions</div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-name">context</div>
+        <div class="tool-desc">Lấy toàn bộ context của một symbol: callers, callees, clusters, processes</div>
+        <div class="tool-example">context("createOrder") → incoming: [create], outgoing: [5 calls]</div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-name">impact</div>
+        <div class="tool-desc">Phân tích upstream impact: thay đổi X ảnh hưởng đến những gì? Risk level: CRITICAL/HIGH/MEDIUM/LOW</div>
+        <div class="tool-example">impact("reserveStock") → CRITICAL, 2 depths, 5 flows</div>
+      </div>
+    </div>
+    <div>
+      <div class="tool-card">
+        <div class="tool-name">detect_changes</div>
+        <div class="tool-desc">So sánh git diff với graph để phát hiện symbols nào bị thay đổi kể từ lần index cuối</div>
+        <div class="tool-example">detect_changes() → 3 modified symbols, re-index needed</div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-name">rename</div>
+        <div class="tool-desc">Đổi tên symbol an toàn trên toàn bộ codebase, sử dụng dependency map để tìm tất cả references</div>
+        <div class="tool-example">rename("reserveStock", "allocateInventory") → 3 files updated</div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-name">cypher</div>
+        <div class="tool-desc">Truy vấn trực tiếp knowledge graph bằng Cypher query language (giống Neo4j)</div>
+        <div class="tool-example">MATCH (a)-[:CALLS]->(b) WHERE a.name="createOrder" RETURN b</div>
+      </div>
+
+      <div class="card" style="margin-top:0">
+        <h3>Setup MCP</h3>
+        <pre><span class="comment"># 1. Index repository</span>
+npx gitnexus analyze
+
+<span class="comment"># 2. Đăng ký MCP globally</span>
+npx gitnexus setup
+
+<span class="comment"># 3. Khởi động MCP server</span>
+gitnexus serve
+
+<span class="comment"># Claude Code tự động nhận 7 tools</span>
+<span class="comment"># + AGENTS.md + CLAUDE.md context</span></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+function show(tab) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  event.target.classList.add('active');
+  if (tab === 'graph') drawGraph();
+}
+
+// ─── Knowledge Graph Visualization ───
+function drawGraph() {
+  const svg = document.getElementById('kgraph');
+  const W = svg.parentElement.clientWidth, H = 520;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+
+  const nodes = [
+    // Controllers (blue) - top layer
+    { id: 'UC', label: 'UserController', x: 120, y: 80,  color: '#58a6ff', layer: 'Controller' },
+    { id: 'PC', label: 'ProductController', x: 400, y: 80, color: '#58a6ff', layer: 'Controller' },
+    { id: 'OC', label: 'OrderController', x: 680, y: 80,  color: '#58a6ff', layer: 'Controller' },
+    // Middleware (yellow) - left
+    { id: 'AU', label: 'authenticate', x: 60,  y: 200, color: '#d29922', layer: 'Middleware' },
+    { id: 'RA', label: 'requireAdmin',  x: 60,  y: 280, color: '#d29922', layer: 'Middleware' },
+    { id: 'EH', label: 'errorHandler',  x: 60,  y: 360, color: '#d29922', layer: 'Middleware' },
+    // Services (green) - middle layer
+    { id: 'US', label: 'UserService',    x: 180, y: 230, color: '#3fb950', layer: 'Service' },
+    { id: 'PS', label: 'ProductService', x: 400, y: 230, color: '#3fb950', layer: 'Service' },
+    { id: 'OS', label: 'OrderService',   x: 620, y: 230, color: '#3fb950', layer: 'Service' },
+    // Utils (teal) - shared
+    { id: 'VA', label: 'validator',  x: 280, y: 340, color: '#39d353', layer: 'Util' },
+    { id: 'LG', label: 'logger',     x: 480, y: 340, color: '#39d353', layer: 'Util' },
+    // Repositories (purple) - data layer
+    { id: 'UR', label: 'UserRepo',    x: 140, y: 400, color: '#bc8cff', layer: 'Repository' },
+    { id: 'PR', label: 'ProductRepo', x: 380, y: 400, color: '#bc8cff', layer: 'Repository' },
+    { id: 'OR', label: 'OrderRepo',   x: 620, y: 400, color: '#bc8cff', layer: 'Repository' },
+    // Models (orange) - bottom layer
+    { id: 'UM', label: 'User',    x: 120, y: 490, color: '#f0883e', layer: 'Model' },
+    { id: 'PM', label: 'Product', x: 380, y: 490, color: '#f0883e', layer: 'Model' },
+    { id: 'OM', label: 'Order',   x: 620, y: 490, color: '#f0883e', layer: 'Model' },
+  ];
+
+  const edges = [
+    // Controller → Service
+    { from: 'UC', to: 'US' }, { from: 'PC', to: 'PS' }, { from: 'OC', to: 'OS' },
+    // Middleware → Services (via controllers)
+    { from: 'AU', to: 'US', dash: true }, { from: 'RA', to: 'UC', dash: true },
+    // OrderService → other services (cross-cluster)
+    { from: 'OS', to: 'US', color: '#f0883e' }, { from: 'OS', to: 'PS', color: '#f0883e' },
+    // Services → Validators
+    { from: 'US', to: 'VA' }, { from: 'PS', to: 'VA' }, { from: 'OS', to: 'VA' },
+    // Services → Logger
+    { from: 'US', to: 'LG' }, { from: 'PS', to: 'LG' }, { from: 'OS', to: 'LG' },
+    // Services → Repositories
+    { from: 'US', to: 'UR' }, { from: 'PS', to: 'PR' }, { from: 'OS', to: 'OR' },
+    // Repositories → Models
+    { from: 'UR', to: 'UM' }, { from: 'PR', to: 'PM' }, { from: 'OR', to: 'OM' },
+    // Order → User, Product (composition)
+    { from: 'OM', to: 'UM', dash: true }, { from: 'OM', to: 'PM', dash: true },
+  ];
+
+  // Defs
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+  marker.setAttribute('id', 'arrow'); marker.setAttribute('markerWidth', '8'); marker.setAttribute('markerHeight', '8');
+  marker.setAttribute('refX', '6'); marker.setAttribute('refY', '3'); marker.setAttribute('orient', 'auto');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M0,0 L0,6 L8,3 z'); path.setAttribute('fill', '#30363d');
+  marker.appendChild(path); defs.appendChild(marker); svg.appendChild(defs);
+
+  // Layer labels
+  [['Controllers', 55], ['Middleware', 230], ['Services', 210], ['Utils', 340], ['Repositories', 400], ['Models', 490]].forEach(([lbl, y]) => {
+    if (lbl === 'Middleware') return;
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', W - 10); t.setAttribute('y', y); t.setAttribute('text-anchor', 'end');
+    t.setAttribute('fill', '#30363d'); t.setAttribute('font-size', '11');
+    t.textContent = lbl; svg.appendChild(t);
+  });
+
+  // Edges
+  const nodeMap = Object.fromEntries(nodes.map(n => [n.id, n]));
+  edges.forEach(e => {
+    const a = nodeMap[e.from], b = nodeMap[e.to];
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+    line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+    line.setAttribute('stroke', e.color || '#30363d');
+    line.setAttribute('stroke-width', e.color ? '2' : '1.5');
+    if (e.dash) line.setAttribute('stroke-dasharray', '4,3');
+    line.setAttribute('marker-end', 'url(#arrow)');
+    svg.appendChild(line);
+  });
+
+  // Nodes
+  const tooltip = document.getElementById('tooltip');
+  const INFO = {
+    UC: 'UserController\nHTTP handlers cho /api/users\nMethods: create, getById, update, delete, list',
+    PC: 'ProductController\nHTTP handlers cho /api/products\nMethods: create, getById, update, delete, list',
+    OC: 'OrderController\nHTTP handlers cho /api/orders\nMethods: create, myOrders, list, getById, updateStatus',
+    US: 'UserService\nBusiness logic: validation + repo calls\nCalls: validateEmail, validateNonEmpty, UserRepository',
+    PS: 'ProductService\nBusiness logic: stock management\nCalls: validatePositive, ProductRepository, logger',
+    OS: 'OrderService\nCore orchestrator — gọi cả UserService & ProductService\nCritical: stock reserve/rollback pattern',
+    VA: 'validator.js\nShared utility: validateEmail, validatePositive,\nvalidateNonEmpty, validateOrderItems',
+    LG: 'logger.js\nJSON structured logging\nLevels: error, warn, info, debug',
+    UR: 'UserRepository\nIn-memory Map store\nOperations: create, findById, findByEmail, update, delete',
+    PR: 'ProductRepository\nIn-memory Map store\nadjustStock(id, delta) — dùng cho reserve/release',
+    OR: 'OrderRepository\nIn-memory Map store\nfindByUser(userId) — lọc orders theo user',
+    UM: 'User model\nFields: id, name, email, role, createdAt\nMethods: isAdmin(), toJSON()',
+    PM: 'Product model\nFields: id, name, price, stock, category\nMethods: isInStock(qty), applyDiscount(pct)',
+    OM: 'Order model\nComposed of: User + Product[]\ncanTransitionTo(status) — state machine',
+    AU: 'authenticate middleware\nXác thực via X-User-Id header\nGọi UserService.getUserById()',
+    RA: 'requireAdmin middleware\nKiểm tra user.isAdmin()\nDùng sau authenticate',
+    EH: 'errorHandler middleware\nBắt tất cả lỗi, log 500+\nTraả về JSON { success, error }',
+  };
+
+  nodes.forEach(n => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.style.cursor = 'pointer';
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', n.x); circle.setAttribute('cy', n.y); circle.setAttribute('r', '22');
+    circle.setAttribute('fill', n.color + '22'); circle.setAttribute('stroke', n.color); circle.setAttribute('stroke-width', '2');
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', n.x); text.setAttribute('y', n.y + 4); text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('fill', n.color); text.setAttribute('font-size', '9'); text.setAttribute('font-weight', '600');
+    const short = n.label.replace('Controller','Ctrl').replace('Service','Svc').replace('Repository','Repo');
+    text.textContent = short;
+
+    g.appendChild(circle); g.appendChild(text);
+
+    g.addEventListener('mouseenter', evt => {
+      circle.setAttribute('stroke-width', '3');
+      const info = INFO[n.id] || n.label;
+      tooltip.innerHTML = '<strong style="color:' + n.color + '">' + n.label + '</strong><br><span style="color:#8b949e;font-size:0.72rem">' + n.layer + '</span><br><br>' + info.replace(/\n/g, '<br>');
+      tooltip.style.display = 'block';
+      tooltip.style.left = Math.min(evt.offsetX + 12, W - 230) + 'px';
+      tooltip.style.top = Math.max(evt.offsetY - 60, 10) + 'px';
+    });
+    g.addEventListener('mouseleave', () => {
+      circle.setAttribute('stroke-width', '2');
+      tooltip.style.display = 'none';
+    });
+
+    svg.appendChild(g);
+  });
+}
+</script>
+</body>
+</html>

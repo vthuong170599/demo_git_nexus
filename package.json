@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "node --watch index.js"
+    "dev": "node --watch index.js",
+    "gn:analyze": "npx gitnexus analyze",
+    "gn:serve": "npx gitnexus serve",
+    "gn:setup": "npx gitnexus setup"
   },
   "keywords": [],
   "author": "",
